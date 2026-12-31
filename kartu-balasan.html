@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d080b">
+<title>Permainan Kartu</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--gold:#d8b77a;--ink:#f4ece4;--mute:#9d8b90;--wine:#5c0f2b}
+body{font-family:system-ui,-apple-system,sans-serif;color:var(--ink);background:radial-gradient(120% 70% at 50% 0,#33101f 0,#0d080b 65%) fixed #0d080b;min-height:100dvh;display:flex;justify-content:center}
+main{width:100%;max-width:420px;min-height:100dvh;display:flex;flex-direction:column;padding:22px 22px max(22px,env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font:400 1.05rem Georgia,serif;letter-spacing:.28em;text-transform:uppercase;color:var(--gold)}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.icon{width:40px;height:40px;border:1px solid #d8b77a55;border-radius:50%;color:var(--gold);font-size:1.3rem}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;perspective:1200px;padding:24px 0}
+.card{position:relative;width:min(100%,310px);aspect-ratio:5/7.2;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,.7,.2,1)}
+.card.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:20px;border:1px solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:36px;box-shadow:0 30px 60px #000a}
+.face::after{content:"";position:absolute;inset:10px;border:1px solid #d8b77a55;border-radius:13px;pointer-events:none}
+.back{background:repeating-linear-gradient(45deg,#d8b77a12 0 1px,transparent 1px 13px),repeating-linear-gradient(-45deg,#d8b77a12 0 1px,transparent 1px 13px),linear-gradient(160deg,var(--wine),#1c0710)}
+.seal{width:92px;height:92px;border:1px solid var(--gold);transform:rotate(45deg);display:grid;place-items:center;background:#1c0710}
+.seal span{transform:rotate(-45deg);color:var(--gold);font-size:2.4rem}
+.front{background:linear-gradient(170deg,#23141b,#120a0f);transform:rotateY(180deg)}
+.orn{color:var(--gold);letter-spacing:.6em;font-size:.7rem;margin:22px 0}
+#text{font:400 1.45rem/1.5 Georgia,serif}
+.timer{height:48px;margin-bottom:12px;width:100%;border:1px solid #d8b77a55;border-radius:999px;color:var(--gold);position:relative;overflow:hidden;font-variant-numeric:tabular-nums}
+.timer i{position:absolute;left:0;top:0;bottom:0;width:0;background:#d8b77a22}
+.timer b{position:relative;font-weight:500}
+.hidden{visibility:hidden}
+.reset{margin:10px auto 0;padding:9px 20px;border:1px solid #d8b77a55;border-radius:999px;color:var(--gold);font-size:.8rem}.reset:disabled{opacity:.4}
+.primary{width:100%;height:56px;border-radius:999px;background:linear-gradient(135deg,#ead09a,#b8904f);color:#1c0710;font-weight:650;letter-spacing:.14em;text-transform:uppercase;font-size:.85rem}
+.primary:active{transform:scale(.98)}.primary:disabled{opacity:.6}
+.count{text-align:center;color:var(--mute);font-size:.78rem;margin-top:14px}
+dialog{color:var(--ink);background:#170d12;border:1px solid #d8b77a55;border-radius:20px;padding:22px;width:min(92vw,400px);max-height:85dvh;margin:auto}
+dialog::backdrop{background:#000b}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+h2{font:400 1.15rem Georgia,serif;color:var(--gold)}
+textarea{width:100%;font:inherit;color:inherit;background:#0d080b;border:1px solid #ffffff22;border-radius:12px;padding:12px;margin-bottom:12px;resize:vertical}
+ul{list-style:none;margin-top:12px}
+li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #ffffff14;font-size:.9rem}
+li span{flex:1;overflow-wrap:anywhere}li button{color:var(--mute);padding:6px}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Permainan Kartu</h1>
+    <button class="icon" id="open" aria-label="Tambah kartu">+</button>
+  </header>
+
+  <div class="stage">
+    <div class="card" id="card">
+      <div class="face back"><div class="seal"><span>♥</span></div></div>
+      <div class="face front" aria-live="polite">
+        <div class="orn">◆ ◆ ◆</div>
+        <p id="text"></p>
+        <div class="orn">◆ ◆ ◆</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="timer hidden" id="timer"><i id="bar"></i><b id="time"></b></button>
+  <button class="primary" id="roll">Ambil Kartu</button>
+  <p class="count" id="count"></p>
+  <button class="reset" id="reset">↻ Reset kartu</button>
+</main>
+
+<dialog id="sheet">
+  <div class="head"><h2>Kartu buatan sendiri</h2><button class="icon" id="close" aria-label="Tutup">×</button></div>
+  <textarea id="newText" rows="3" maxlength="160" placeholder="Tulis suruhanmu di sini"></textarea>
+  <button class="primary" id="add">Simpan kartu</button>
+  <ul id="list"></ul>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// [suruhan, detik (opsional)]
+const BASE = [
+  ["Cium bibir pasanganmu dalam-dalam sampai waktu habis.", 45],
+  ["Ciumi leher pasanganmu pelan-pelan, dari bawah telinga sampai bahu.", 45],
+  ["Gigit lembut telinga pasanganmu, lalu bisikkan apa yang ingin kamu lakukan malam ini."],
+  ["Duduk di pangkuan pasanganmu berhadapan, lalu cium dia tanpa memakai tangan.", 60],
+  ["Lepas satu pakaianmu dengan gerakan yang menggoda."],
+  ["Lepaskan satu pakaian pasanganmu, pelan-pelan, sambil menatap matanya."],
+  ["Lepaskan satu pakaian pasanganmu hanya dengan satu tangan."],
+  ["Minta pasanganmu berbaring, lalu pijat punggung sampai pinggangnya.", 120],
+  ["Usap paha pasanganmu perlahan sambil terus menatapnya.", 45],
+  ["Cium pasanganmu dari bibir turun ke dada.", 45],
+  ["Jelajahi punggung pasanganmu dengan ujung jari dan bibirmu.", 60],
+  ["Tutup mata pasanganmu, lalu cium tiga tempat yang tidak dia duga."],
+  ["Lakukan tarian paling menggoda di depan pasanganmu. Dia tidak boleh menyentuh.", 60],
+  ["Tarik pasanganmu merapat dan bercumbulah sambil berdiri.", 60],
+  ["Tunjukkan bagian tubuh yang ingin kamu dicium, lalu nikmati.", 30],
+  ["Serahkan kendali: turuti satu permintaan mesra pasanganmu."],
+  ["Oleskan sedikit minuman atau sirup di lehermu, lalu minta pasanganmu membersihkannya dengan bibir."],
+  ["Goda pasanganmu sedekat mungkin, tetapi jangan cium bibirnya sampai waktu habis.", 60],
+  ["Peluk pasanganmu dari belakang, ciumi tengkuknya, dan biarkan tanganmu menjelajah.", 60],
+  ["Gandeng atau gendong pasanganmu ke kamar, lalu lanjutkan permainan di ranjang."],
+  ["Lepas dua pakaianmu sekaligus, sepelan mungkin."],
+  ["Biarkan pasanganmu memilih satu pakaianmu, dan dia sendiri yang melepasnya."],
+  ["Lepas atasanmu dan biarkan tetap begitu sampai tiga kartu berikutnya."],
+  ["Lepaskan satu pakaian pasanganmu hanya dengan gigi dan bibirmu.", 60],
+  ["Mainkan es batu dengan bibirmu di leher dan dada pasanganmu.", 45],
+  ["Ciumi perut pasanganmu perlahan, naik sampai ke bibirnya.", 45],
+  ["Cium paha pasanganmu, mulai dari lutut ke atas, lalu berhenti tepat saat dia mulai berharap lebih.", 30],
+  ["Tahan kedua tangan pasanganmu di atas kepalanya, lalu cium dia sesukamu.", 45],
+  ["Ikat longgar tangan pasanganmu dengan kain, lalu goda dia. Lepaskan begitu dia minta.", 60],
+  ["Tutup matamu dan pasrahkan tubuhmu pada pasanganmu.", 60],
+  ["Duduk di pangkuan pasanganmu dan bergoyanglah pelan mengikuti napasnya.", 60],
+  ["Bimbing tangan pasanganmu ke tempat yang paling ingin kamu disentuh.", 30],
+  ["Tinggalkan satu tanda cinta di tempat yang tertutup pakaian."],
+  ["Tempelkan tubuhmu ke pasanganmu dan bergerak pelan tanpa memakai tangan.", 60],
+  ["Jilat lembut leher pasanganmu, lalu tiup perlahan.", 20],
+  ["Tindih pasanganmu dan cium dia tanpa jeda sampai waktu habis.", 90],
+  ["Peragakan dengan tubuhmu posisi favoritmu, masih berpakaian, bersama pasanganmu."],
+  ["Bisikkan dengan nakal tiga hal yang akan kamu lakukan padanya di ranjang."],
+  ["Berlutut di depan pasanganmu dan turuti satu perintah nakalnya.", 60],
+  ["Pijat seluruh tubuh pasanganmu dengan lotion, pakaiannya boleh dikurangi.", 180],
+  ["Biarkan pasanganmu menjelajahi tubuhmu. Kamu dilarang bergerak.", 90],
+  ["Ajak pasanganmu mandi bersama, atau saling menyeka dengan handuk hangat."],
+  ["Sentuh dirimu dengan gaya menggoda di atas pakaian sambil menatap pasanganmu.", 30],
+  ["Cium pasanganmu sambil berpindah ke ranjang tanpa melepaskan bibir."],
+  ["Lepas semua pakaian luarmu dan berposelah untuk pasanganmu."],
+  ["Pasanganmu bebas memilih: di mana, bagaimana, dan berapa lama kamu harus menciumnya."],
+  ["Masuk ke bawah selimut bersama dan saling lepas satu pakaian.", 60],
+  ["Buat pasanganmu memohon untuk dicium. Jangan beri sebelum waktunya habis.", 60],
+  ["Kartu pemenang: pasanganmu memimpin penuh di ranjang malam ini."],
+  ["Kartu pamungkas: tutup tumpukan kartu, matikan lampu, dan selesaikan di ranjang."],
+];
+
+const KEY = "kartuBalasan.custom";
+let custom = [];
+try {
+  // kartu dari versi lama berbentuk [level, teks]
+  custom = (JSON.parse(localStorage.getItem(KEY)) || []).map(c => Array.isArray(c) ? c[1] : c);
+} catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(custom)); } catch (e) {} };
+
+const used = new Set();
+let tick = null, seconds = 0, busy = false;
+
+const deck = () => [...BASE, ...custom.map(t => [t])];
+const remaining = () => deck().filter(c => !used.has(c[0]));
+const showCount = () => $("count").textContent = remaining().length + " dari " + deck().length + " kartu tersisa";
+
+function resetTimer(sec) {
+  clearInterval(tick);
+  tick = null;
+  seconds = sec || 0;
+  $("timer").classList.toggle("hidden", !sec);
+  $("bar").style.width = "0";
+  $("time").textContent = sec ? "Mulai " + sec + " detik" : "";
+}
+
+$("roll").onclick = () => {
+  if (busy) return;
+  busy = true;
+  $("roll").disabled = true;
+  const wasOpen = $("card").classList.contains("flip");
+  $("card").classList.remove("flip");
+  resetTimer();
+  setTimeout(() => {
+    if (!remaining().length) used.clear(); // kocok ulang
+    const pool = remaining();
+    const [text, sec] = pool[Math.floor(Math.random() * pool.length)];
+    used.add(text);
+    $("text").textContent = text;
+    $("card").classList.add("flip");
+    resetTimer(sec);
+    showCount();
+    $("roll").textContent = "Kartu Berikutnya";
+    $("roll").disabled = false;
+    busy = false;
+  }, wasOpen ? 700 : 0);
+};
+
+$("timer").onclick = () => {
+  if (tick || !seconds) return;
+  const end = Date.now() + seconds * 1000;
+  tick = setInterval(() => {
+    const left = Math.max(0, (end - Date.now()) / 1000);
+    $("time").textContent = left ? Math.ceil(left) + " detik" : "Waktu habis";
+    $("bar").style.width = (1 - left / seconds) * 100 + "%";
+    if (!left) { clearInterval(tick); navigator.vibrate?.(400); }
+  }, 200);
+};
+
+function renderList() {
+  $("list").replaceChildren(...custom.map((t, i) => {
+    const li = document.createElement("li"), span = document.createElement("span"), del = document.createElement("button");
+    span.textContent = t;
+    del.textContent = "Hapus";
+    del.onclick = () => { custom.splice(i, 1); save(); renderList(); showCount(); };
+    li.append(span, del);
+    return li;
+  }));
+}
+
+$("open").onclick = () => $("sheet").showModal();
+$("close").onclick = () => $("sheet").close();
+$("add").onclick = () => {
+  const t = $("newText").value.trim();
+  if (!t) return;
+  custom.push(t);
+  save(); renderList(); showCount();
+  $("newText").value = "";
+};
+
+$("reset").onclick = () => {
+  if (busy) return;
+  used.clear();
+  resetTimer();
+  $("card").classList.remove("flip");
+  $("roll").textContent = "Ambil Kartu";
+  showCount();
+};
+
+renderList();
+showCount();
+</script>
+</body>
+</html>
